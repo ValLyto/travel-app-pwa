@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Crosshair, Mic, Plus, Square, Trash2, X } from 'lucide-react';
 import CameraCapture from './CameraCapture.jsx';
 import useGeolocation, { formatAccuracy, formatCoordinates } from '../hooks/useGeolocation.js';
 import useSpeechNotes from '../hooks/useSpeechNotes.js';
 import { getWaypointPhoto } from '../db/travelDb.js';
+import { reverseGeocode } from '../utils/reverseGeocode.js';
 
 const blankWaypoint = {
   title: '',
   category: 'sight',
   note: '',
+  address: '',
   status: 'planned',
   coords: null,
   checklist: [],
@@ -19,13 +21,20 @@ function makeId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function WaypointForm({ waypoint, onClose, onSave }) {
-  const [form, setForm] = useState(() => waypoint ? structuredClone(waypoint) : { ...blankWaypoint });
+export default function WaypointForm({ waypoint, initialCoords, onClose, onSave }) {
+  const [form, setForm] = useState(() => waypoint
+    ? structuredClone(waypoint)
+    : { ...blankWaypoint, coords: initialCoords || null });
   const [newTask, setNewTask] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [addressStatus, setAddressStatus] = useState('idle');
   const [photoChange, setPhotoChange] = useState({ changed: false, dataUrl: null });
-  const [manualLat, setManualLat] = useState(waypoint?.coords?.lat?.toString() || '');
-  const [manualLng, setManualLng] = useState(waypoint?.coords?.lng?.toString() || '');
+  const startingCoords = waypoint?.coords || initialCoords;
+  const [manualLat, setManualLat] = useState(startingCoords?.lat?.toString() || '');
+  const [manualLng, setManualLng] = useState(startingCoords?.lng?.toString() || '');
+  const addressRequestId = useRef(0);
+  const addressLookup = useRef(Promise.resolve(null));
+  const currentAddress = useRef(waypoint?.address || '');
   const geolocation = useGeolocation();
   const speech = useSpeechNotes();
   const savedPhoto = useLiveQuery(
@@ -41,9 +50,38 @@ export default function WaypointForm({ waypoint, onClose, onSave }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  function patch(changes) {
+  const patch = useCallback((changes) => {
     setForm((current) => ({ ...current, ...changes }));
-  }
+  }, []);
+
+  const setWaypointLocation = useCallback(async (coords) => {
+    const requestId = addressRequestId.current + 1;
+    addressRequestId.current = requestId;
+    currentAddress.current = '';
+    patch({ coords, address: '' });
+    setAddressStatus('searching');
+
+    addressLookup.current = reverseGeocode(coords).catch((error) => {
+      console.error('Address lookup failed:', error);
+      return null;
+    });
+    const address = await addressLookup.current;
+    if (requestId !== addressRequestId.current) return;
+
+    currentAddress.current = address || '';
+    patch({ address: currentAddress.current });
+    setAddressStatus(address ? 'found' : 'unavailable');
+  }, [patch]);
+
+  const coordinatesToLookUp = initialCoords || (waypoint?.coords && !waypoint.address ? waypoint.coords : null);
+
+  useEffect(() => {
+    if (!coordinatesToLookUp) return undefined;
+    setWaypointLocation(coordinatesToLookUp);
+    return () => {
+      addressRequestId.current += 1;
+    };
+  }, [coordinatesToLookUp, setWaypointLocation]);
 
   function addTask(event) {
     event.preventDefault();
@@ -60,21 +98,24 @@ export default function WaypointForm({ waypoint, onClose, onSave }) {
   async function getLocation() {
     const position = await geolocation.locate();
     if (!position) return;
-    patch({
-      coords: {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        accuracy: position.coords.accuracy,
-      },
-    });
+    const coords = {
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+      accuracy: position.coords.accuracy,
+    };
     setManualLat(String(position.coords.latitude));
     setManualLng(String(position.coords.longitude));
+    await setWaypointLocation(coords);
   }
 
   function applyManualLocation() {
     const position = geolocation.setManualCoordinates(manualLat, manualLng);
     if (!position) return;
-    patch({ coords: { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: null } });
+    setWaypointLocation({
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+      accuracy: null,
+    });
   }
 
   function toggleDictation() {
@@ -94,7 +135,12 @@ export default function WaypointForm({ waypoint, onClose, onSave }) {
     event.preventDefault();
     setSaveError('');
     try {
-      await onSave({ ...form, title: form.title.trim() }, photoChange);
+      await addressLookup.current;
+      await onSave({
+        ...form,
+        title: form.title.trim(),
+        address: currentAddress.current,
+      }, photoChange);
     } catch (error) {
       console.error('Waypoint could not be saved:', error);
       setSaveError('Could not save this waypoint. Please try again.');
@@ -145,12 +191,16 @@ export default function WaypointForm({ waypoint, onClose, onSave }) {
 
           <div className="field-label">
             Location
-            <button className="location-button" type="button" disabled={geolocation.loading} onClick={getLocation}>
-              <Crosshair size={16} /> {geolocation.loading ? 'Getting location…' : 'Use my current location'}
+            <button className="location-button" type="button" aria-busy={geolocation.loading} disabled={geolocation.loading} onClick={getLocation}>
+              <Crosshair size={16} /> {geolocation.loading ? 'Searching for location…' : 'Use my current location'}
             </button>
             {form.coords && (
               <span className="form-coordinates">{formatCoordinates(form.coords)} · {formatAccuracy(form.coords.accuracy)}</span>
             )}
+            {form.address && <span className="form-address">Nearby place: {form.address}</span>}
+            {addressStatus === 'searching' && <span className="voice-hint" role="status">Searching for a nearby address…</span>}
+            {addressStatus === 'unavailable' && <span className="voice-hint" role="status">Address unavailable; coordinates will still be saved.</span>}
+            <span className="voice-hint">Address labels use OpenStreetMap when online.</span>
             {geolocation.error && <span className="field-error" role="alert">{geolocation.error}</span>}
             <details className="manual-location">
               <summary>Enter coordinates manually</summary>

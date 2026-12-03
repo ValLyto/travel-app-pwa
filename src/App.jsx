@@ -17,6 +17,7 @@ import {
   updateWaypoint,
 } from './db/travelDb.js';
 import { calculateBearingAndDistance } from './hooks/useCompass.js';
+import { reverseGeocode } from './utils/reverseGeocode.js';
 
 const DEFAULT_TRIP_TITLE = 'Scottish Highlands Field Trip';
 const filterOptions = [
@@ -37,6 +38,7 @@ export default function App() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState('');
   const [editing, setEditing] = useState(null);
+  const [initialWaypointCoords, setInitialWaypointCoords] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [compassOpen, setCompassOpen] = useState(false);
   const [compassTargetId, setCompassTargetId] = useState(null);
@@ -71,7 +73,26 @@ export default function App() {
 
   function openNewWaypoint() {
     setEditing(null);
+    setInitialWaypointCoords(null);
     setFormOpen(true);
+  }
+
+  function startWaypointAtMapLocation(coords) {
+    setEditing(null);
+    setInitialWaypointCoords(coords);
+    setFormOpen(true);
+  }
+
+  async function updateWaypointLocation(waypointId, coords) {
+    await updateWaypoint(waypointId, { coords, address: '' });
+    reverseGeocode(coords)
+      .then(async (address) => {
+        const latestWaypoint = await db.waypoints.get(waypointId);
+        const locationIsCurrent = latestWaypoint?.coords?.lat === coords.lat &&
+          latestWaypoint.coords.lng === coords.lng;
+        if (address && locationIsCurrent) await updateWaypoint(waypointId, { address });
+      })
+      .catch((error) => console.error('Address lookup failed:', error));
   }
 
   async function saveWaypoint(form, photoChange) {
@@ -90,6 +111,7 @@ export default function App() {
 
     setFormOpen(false);
     setEditing(null);
+    setInitialWaypointCoords(null);
   }
 
   async function saveTripTitle() {
@@ -271,7 +293,14 @@ export default function App() {
           </section>
         )}
 
-        {screen === 'map' && <MapView waypoints={waypoints} onOpenCompass={openCompass} />}
+        {screen === 'map' && (
+          <MapView
+            waypoints={waypoints}
+            onOpenCompass={openCompass}
+            onPickLocation={startWaypointAtMapLocation}
+            onUpdateWaypointLocation={updateWaypointLocation}
+          />
+        )}
         {screen === 'checklist' && (
           <ChecklistScreen
             items={tripItems}
@@ -292,7 +321,12 @@ export default function App() {
       {formOpen && (
         <WaypointForm
           waypoint={editing}
-          onClose={() => { setFormOpen(false); setEditing(null); }}
+          initialCoords={initialWaypointCoords}
+          onClose={() => {
+            setFormOpen(false);
+            setEditing(null);
+            setInitialWaypointCoords(null);
+          }}
           onSave={saveWaypoint}
         />
       )}

@@ -71,7 +71,7 @@ export default function useGeolocation() {
           setLoading(false);
           resolve(null);
         },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
       );
     });
   }, []);
@@ -111,7 +111,7 @@ export default function useGeolocation() {
         }
         setLoading(false);
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
     );
     setWatching(true);
   }, [stopWatching]);

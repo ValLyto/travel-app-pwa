@@ -26,6 +26,9 @@ function validateWaypoint(waypoint) {
   if (!categories.has(waypoint.category)) throw new TypeError('Waypoint category is invalid.');
   if (!statuses.has(waypoint.status)) throw new TypeError('Waypoint status is invalid.');
   if (!Array.isArray(waypoint.checklist)) throw new TypeError('Waypoint checklist must be an array.');
+  if (waypoint.address !== undefined && typeof waypoint.address !== 'string') {
+    throw new TypeError('Waypoint address must be text.');
+  }
   if (
     waypoint.coords !== null &&
     waypoint.coords !== undefined &&
@@ -40,6 +43,7 @@ export async function addWaypoint(waypoint) {
   const now = new Date().toISOString();
   return db.waypoints.add({
     note: '',
+    address: '',
     status: 'planned',
     coords: null,
     checklist: [],

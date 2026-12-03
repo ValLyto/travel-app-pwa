@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, MapPin, Navigation } from 'lucide-react';
 import useGeolocation, { formatAccuracy, formatCoordinates } from '../hooks/useGeolocation.js';
+import { calculateBearingAndDistance } from '../hooks/useCompass.js';
 
 const GLASGOW_CENTER = [55.8642, -4.2518];
 const DEFAULT_ZOOM = 11;
@@ -21,19 +22,33 @@ function toPoint(coords) {
   return [coords.lat, coords.lng];
 }
 
-export default function MapView({ waypoints, onOpenCompass }) {
+export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUpdateWaypointLocation }) {
   const containerRef = useRef(null);
   const [map, setMap] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [manualLat, setManualLat] = useState('');
   const [manualLng, setManualLng] = useState('');
   const [centerOnNextLocation, setCenterOnNextLocation] = useState(false);
+  const [pickMode, setPickMode] = useState(false);
+  const [pickWaypointId, setPickWaypointId] = useState(null);
+  const [pickError, setPickError] = useState('');
   const geolocation = useGeolocation();
   const routeWaypoints = useMemo(
     () => [...waypoints].filter((item) => item.coords).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [waypoints],
   );
   const selectedWaypoint = routeWaypoints.find((waypoint) => waypoint.id === selectedId);
+  const routeDistanceKm = useMemo(() => {
+    let distanceMeters = 0;
+    for (let index = 1; index < routeWaypoints.length; index += 1) {
+      const segment = calculateBearingAndDistance(
+        routeWaypoints[index - 1].coords,
+        routeWaypoints[index].coords,
+      );
+      if (segment) distanceMeters += segment.distanceMeters;
+    }
+    return distanceMeters / 1000;
+  }, [routeWaypoints]);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -90,9 +105,42 @@ export default function MapView({ waypoints, onOpenCompass }) {
     setCenterOnNextLocation(false);
   }, [centerOnNextLocation, geolocation.coords, map]);
 
+  useEffect(() => {
+    if (!map || !pickMode) return undefined;
+    const container = map.getContainer();
+    container.style.cursor = 'crosshair';
+    const handleMapClick = async (event) => {
+      const coords = { lat: event.latlng.lat, lng: event.latlng.lng, accuracy: null };
+      try {
+        if (pickWaypointId !== null) {
+          await onUpdateWaypointLocation(pickWaypointId, coords);
+        } else {
+          onPickLocation(coords);
+        }
+        setPickMode(false);
+        setPickWaypointId(null);
+        setPickError('');
+      } catch (error) {
+        console.error('Map location could not be saved:', error);
+        setPickError('Could not set the waypoint location. Please try again.');
+      }
+    };
+    map.on('click', handleMapClick);
+    return () => {
+      map.off('click', handleMapClick);
+      container.style.cursor = '';
+    };
+  }, [map, onPickLocation, onUpdateWaypointLocation, pickMode, pickWaypointId]);
+
   function centerOnMe() {
     setCenterOnNextLocation(true);
     geolocation.startWatching();
+  }
+
+  function startPickingLocation(waypointId = null) {
+    setPickError('');
+    setPickWaypointId(waypointId);
+    setPickMode(true);
   }
 
   function setManualLocation(event) {
@@ -111,12 +159,34 @@ export default function MapView({ waypoints, onOpenCompass }) {
           <Crosshair size={16} /> <span>{geolocation.loading ? 'Locating…' : 'Center on Me'}</span>
         </button>
       </div>
+      <div className="map-route-summary">
+        <p><span>Route distance</span><strong>{routeDistanceKm.toFixed(1)} km</strong></p>
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => pickMode ? setPickMode(false) : startPickingLocation()}
+        >
+          <MapPin size={16} /> {pickMode ? 'Cancel map selection' : 'Pick waypoint on map'}
+        </button>
+      </div>
+      {pickMode && <p className="map-pick-hint" role="status">Click the map to set waypoint coordinates.</p>}
+      {pickError && <p className="field-error" role="alert">{pickError}</p>}
       <div className="map-canvas-wrap">
         <div className="leaflet-map" ref={containerRef} aria-label="Interactive waypoint map" />
         {selectedWaypoint && (
           <article className="map-preview-card">
             <span className="map-preview-icon"><MapPin size={18} /></span>
-            <div><strong>{selectedWaypoint.title}</strong><small>{formatCoordinates(selectedWaypoint.coords)}</small></div>
+            <div>
+              <strong>{selectedWaypoint.title}</strong>
+              <small>{[selectedWaypoint.address, formatCoordinates(selectedWaypoint.coords)].filter(Boolean).join(' · ')}</small>
+            </div>
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => startPickingLocation(selectedWaypoint.id)}
+            >
+              Move on map
+            </button>
             <button className="button primary" type="button" onClick={() => onOpenCompass(selectedWaypoint)}>Compass</button>
           </article>
         )}

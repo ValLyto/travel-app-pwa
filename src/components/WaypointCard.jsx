@@ -32,6 +32,7 @@ export default function WaypointCard({ waypoint, onEdit, onDelete, onStatusChang
         </div>
         <h3>{waypoint.title}</h3>
         {waypoint.note && <p className="waypoint-note">{waypoint.note}</p>}
+        {waypoint.address && <p className="waypoint-address">{waypoint.address}</p>}
         {waypoint.coords ? (
           <p className="coordinates">
             {waypoint.coords.lat.toFixed(5)}, {waypoint.coords.lng.toFixed(5)}
