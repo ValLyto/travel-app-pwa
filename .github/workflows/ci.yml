@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production app
+        run: npm run build
+
+      - name: Verify build artifacts
+        run: |
+          for file in \
+            dist/index.html \
+            dist/sw.js \
+            dist/manifest.webmanifest \
+            dist/icons/icon-192.png \
+            dist/icons/icon-512.png
+          do
+            if [ ! -f "$file" ]; then
+              echo "::error::Missing build artifact: $file"
+              exit 1
+            fi
+          done

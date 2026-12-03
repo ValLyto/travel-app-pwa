@@ -8,6 +8,8 @@ const APP_SHELL = [
   '/demo/glencoe.svg',
   '/demo/loch-lomond.svg',
   '/demo/edinburgh-castle.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
 ];
 const OFFLINE_TILE = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#eef2f6"/><path d="M0 0h256v256H0z" fill="none" stroke="#d7dee8"/><text x="128" y="128" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="13">Offline map tile</text></svg>';
 

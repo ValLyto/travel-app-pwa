@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { MapPin, Plus, Search } from 'lucide-react';
+import { MapPin, Plus, Search, X } from 'lucide-react';
 import HeaderBar from './components/HeaderBar.jsx';
 import WaypointCard from './components/WaypointCard.jsx';
 import WaypointForm from './components/WaypointForm.jsx';
@@ -9,6 +9,7 @@ import MapView from './components/MapView.jsx';
 import CompassModal from './components/CompassModal.jsx';
 import CompassView from './components/CompassView.jsx';
 import ChecklistView from './components/ChecklistView.jsx';
+import ConfirmationDialog from './components/ConfirmationDialog.jsx';
 import {
   addTripChecklistItem,
   addWaypoint,
@@ -50,6 +51,10 @@ export default function App() {
   const [compassTargetId, setCompassTargetId] = useState(null);
   const [tripTask, setTripTask] = useState('');
   const [tripError, setTripError] = useState('');
+  const [actionNotice, setActionNotice] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const searchTerm = search.trim().toLocaleLowerCase();
   const visibleWaypoints = useMemo(() => waypoints.filter((waypoint) => {
@@ -226,19 +231,30 @@ export default function App() {
   async function changeStatus(waypoint) {
     try {
       await updateWaypoint(waypoint.id, { status: waypoint.status === 'visited' ? 'planned' : 'visited' });
+      setActionNotice({ message: 'Waypoint status updated.', type: 'status' });
     } catch (error) {
       console.error('Waypoint status could not be updated:', error);
-      window.alert('Could not update the waypoint status.');
+      setActionNotice({ message: 'Could not update the waypoint status.', type: 'alert' });
     }
   }
 
   async function removeWaypoint(waypoint) {
-    if (!window.confirm(`Delete "${waypoint.title}" and its photo? This cannot be undone.`)) return;
+    setDeleteError('');
+    setPendingDelete(waypoint);
+  }
+
+  async function confirmDeleteWaypoint() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await deleteWaypoint(waypoint.id);
+      await deleteWaypoint(pendingDelete.id);
+      setPendingDelete(null);
+      setActionNotice({ message: 'Waypoint deleted.', type: 'status' });
     } catch (error) {
       console.error('Waypoint could not be deleted:', error);
-      window.alert('Could not delete the waypoint.');
+      setDeleteError('Could not delete the waypoint. Please try again.');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -295,6 +311,12 @@ export default function App() {
         onAdd={openNewWaypoint}
       />
       <main className="main-content">
+        {actionNotice && (
+          <div className={`app-notice ${actionNotice.type}`} role={actionNotice.type}>
+            <span>{actionNotice.message}</span>
+            <button type="button" aria-label="Dismiss message" onClick={() => setActionNotice(null)}><X size={15} /></button>
+          </div>
+        )}
         {screen === 'route' && (
           <section className="route-screen">
             <TripSummaryCard
@@ -312,7 +334,6 @@ export default function App() {
             <section className="page-intro">
               <div>
                 <p className="eyebrow">YOUR JOURNEY</p>
-                <h2>Route stops</h2>
                 <p className="muted-copy">Collect the places you want to remember.</p>
               </div>
               <button className="button primary desktop-add" type="button" onClick={openNewWaypoint}><Plus size={17} /> New waypoint</button>
@@ -411,6 +432,21 @@ export default function App() {
           onClose={() => setCompassOpen(false)}
         />
       )}
+      {pendingDelete && (
+        <ConfirmationDialog
+          title="Delete waypoint?"
+          message={`Delete “${pendingDelete.title}” and its photo? This cannot be undone.`}
+          confirmLabel={deleting ? 'Deleting…' : 'Delete waypoint'}
+          onCancel={() => {
+            setPendingDelete(null);
+            setDeleteError('');
+          }}
+          onConfirm={confirmDeleteWaypoint}
+          busy={deleting}
+          error={deleteError}
+          danger
+        />
+      )}
     </div>
   );
 }
@@ -452,7 +488,7 @@ function TripSummaryCard({
       <div className="trip-summary-stats">
         <div><span>Total stops</span><strong>{stopCount}</strong></div>
         <div><span>Visited</span><strong>{visitedCount} of {stopCount}</strong></div>
-        <div><span>Route distance</span><strong>{routeDistanceKm.toFixed(1)} km</strong></div>
+        <div><span>Route distance (straight-line)</span><strong>{routeDistanceKm.toFixed(1)} km</strong></div>
       </div>
       <div className="trip-progress-copy"><span>Visit progress</span><span>{visitedCount} of {stopCount} visited</span></div>
       <div

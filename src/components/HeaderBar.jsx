@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import useOnlineStatus from '../hooks/useOnlineStatus.js';
 import { exportAllData, importAllData } from '../db/travelDb.js';
+import ConfirmationDialog from './ConfirmationDialog.jsx';
 
 const screenContent = {
   route: {
@@ -34,8 +35,14 @@ const screenContent = {
 export default function HeaderBar({ activeScreen }) {
   const online = useOnlineStatus();
   const fileRef = useRef(null);
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState(null);
+  const [pendingImport, setPendingImport] = useState(null);
+  const [importing, setImporting] = useState(false);
   const content = screenContent[activeScreen] || screenContent.route;
+
+  function showNotice(message, type = 'status') {
+    setNotice({ message, type });
+  }
 
   async function handleExport() {
     try {
@@ -43,53 +50,71 @@ export default function HeaderBar({ activeScreen }) {
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `travel-app-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `wayfarer-log-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       URL.revokeObjectURL(url);
-      setMessage('Backup downloaded');
+      showNotice('Backup downloaded');
     } catch (error) {
       console.error('Backup export failed:', error);
-      setMessage('Could not export the backup');
+      showNotice('Could not export the backup', 'alert');
     }
   }
 
-  async function handleImport(event) {
+  function handleImportSelection(event) {
     const file = event.target.files?.[0];
-    if (!file) return;
+    event.target.value = '';
+    if (file) setPendingImport(file);
+  }
+
+  async function confirmImport() {
+    if (!pendingImport) return;
+    setImporting(true);
     try {
-      if (!window.confirm('Importing this backup replaces all current data on this device. Continue?')) return;
-      const data = JSON.parse(await file.text());
+      const data = JSON.parse(await pendingImport.text());
       await importAllData(data);
-      setMessage('Backup restored');
+      showNotice('Backup restored');
     } catch (error) {
       console.error('Backup import failed:', error);
-      setMessage(error instanceof SyntaxError ? 'The selected file is not valid JSON' : 'Could not import the backup');
+      showNotice(error instanceof SyntaxError ? 'The selected file is not valid JSON' : 'Could not import the backup', 'alert');
     } finally {
-      event.target.value = '';
+      setImporting(false);
+      setPendingImport(null);
     }
   }
 
   return (
-    <header className="header-bar">
-      <div className="header-copy">
-        <p className="header-eyebrow">{content.eyebrow}</p>
-        <h1 className="header-title">{content.title}</h1>
-        <p className="header-subtitle">{content.subtitle}</p>
-      </div>
-      <div className="header-actions">
-        <span className={`status-pill ${online ? 'is-online' : 'is-offline'}`} aria-label={`Connection status: ${online ? 'Online' : 'Offline Ready'}`}>
-          <span className="status-dot" />
-          {online ? 'Online' : 'Offline Ready'}
-        </span>
-        <button className="icon-button" type="button" aria-label="Export JSON" title="Export backup" onClick={handleExport}>
-          <Download size={18} />
-        </button>
-        <button className="icon-button" type="button" aria-label="Import JSON" title="Import backup" onClick={() => fileRef.current?.click()}>
-          <Upload size={18} />
-        </button>
-        <input ref={fileRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={handleImport} />
-      </div>
-      {message && <div className="toast" role="status" onAnimationEnd={() => setMessage('')}>{message}</div>}
-    </header>
+    <>
+      <header className="header-bar">
+        <div className="header-copy">
+          <p className="header-eyebrow">{content.eyebrow}</p>
+          <h1 className="header-title">{content.title}</h1>
+          <p className="header-subtitle">{content.subtitle}</p>
+        </div>
+        <div className="header-actions">
+          <span className={`status-pill ${online ? 'is-online' : 'is-offline'}`} aria-label={`Connection status: ${online ? 'Online' : 'Offline Ready'}`}>
+            <span className="status-dot" />
+            {online ? 'Online' : 'Offline Ready'}
+          </span>
+          <button className="icon-button" type="button" aria-label="Export JSON" title="Export backup" onClick={handleExport}>
+            <Download size={18} />
+          </button>
+          <button className="icon-button" type="button" aria-label="Import JSON" title="Import backup" onClick={() => fileRef.current?.click()}>
+            <Upload size={18} />
+          </button>
+          <input ref={fileRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={handleImportSelection} />
+        </div>
+        {notice && <div className={`toast ${notice.type === 'alert' ? 'toast-error' : ''}`} role={notice.type} onAnimationEnd={() => setNotice(null)}>{notice.message}</div>}
+      </header>
+      {pendingImport && (
+        <ConfirmationDialog
+          title="Replace this device’s data?"
+          message="Importing this backup replaces all current data on this device. Continue?"
+          confirmLabel={importing ? 'Restoring…' : 'Import backup'}
+          onCancel={() => setPendingImport(null)}
+          onConfirm={confirmImport}
+          busy={importing}
+        />
+      )}
+    </>
   );
 }

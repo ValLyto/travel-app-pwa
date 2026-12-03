@@ -27,13 +27,6 @@ export default function ChecklistView({ items, waypoints, subtasks, value, onCha
 
   return (
     <section className="checklist-view">
-      <div className="page-intro">
-        <div>
-          <p className="eyebrow">BEFORE YOU GO</p>
-          <h2>Trip Gear</h2>
-          <p className="muted-copy">Trip-wide tasks and notes for each waypoint.</p>
-        </div>
-      </div>
       <section className="gear-summary-card" aria-label="Trip gear progress">
         <div className="gear-summary-heading">
           <div>

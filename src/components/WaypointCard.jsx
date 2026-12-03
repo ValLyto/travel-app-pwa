@@ -43,7 +43,7 @@ export default function WaypointCard({
           <span className="category-label">{categoryLabels[waypoint.category]}</span>
           {waypoint.coords && (
             <span className="waypoint-distance">
-              <span>FROM PREVIOUS</span>
+              <span>FROM PREVIOUS (STRAIGHT-LINE)</span>
               <strong>{formatDistance(distanceMeters)}</strong>
             </span>
           )}

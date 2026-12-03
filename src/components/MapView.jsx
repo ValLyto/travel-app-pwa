@@ -197,25 +197,22 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
 
   return (
     <section className="map-view-section">
-      <div className="page-intro">
-        <div><p className="eyebrow">YOUR PLACES</p><h2>Map</h2><p className="muted-copy">Waypoint locations and your route, available on the map.</p></div>
-        <button className="button secondary center-map-button" type="button" disabled={geolocation.loading} onClick={centerOnMe}>
-          <Crosshair size={16} /> <span>{geolocation.loading ? 'Locating…' : 'Center on Me'}</span>
-        </button>
-      </div>
       <div className="map-route-summary">
-        <p><span>Route distance</span><strong>{routeDistanceKm.toFixed(1)} km</strong></p>
-        <div className="map-actions">
-          <button className="button secondary" type="button" disabled={!map} onClick={fitRoute}>Fit Route</button>
-          <button
-            className={`button drop-pin-button ${pickMode && pickWaypointId === null ? 'active' : ''}`}
-            type="button"
-            aria-pressed={pickMode && pickWaypointId === null}
-            onClick={toggleDropPinMode}
-          >
-            <MapPin size={16} /> {pickMode && pickWaypointId === null ? 'Cancel Drop Pin' : '+ Drop Pin on Map'}
-          </button>
-        </div>
+        <p><span>Route distance (straight-line)</span><strong>{routeDistanceKm.toFixed(1)} km</strong></p>
+      </div>
+      <div className="map-actions" role="group" aria-label="Map controls">
+        <button className="button secondary center-map-button" type="button" disabled={geolocation.loading} onClick={centerOnMe}>
+          <Crosshair size={15} /> <span>{geolocation.loading ? 'Locating…' : 'Center on Me'}</span>
+        </button>
+        <button className="button secondary" type="button" disabled={!map} onClick={fitRoute}>Fit Route</button>
+        <button
+          className={`button drop-pin-button ${pickMode && pickWaypointId === null ? 'active' : ''}`}
+          type="button"
+          aria-pressed={pickMode && pickWaypointId === null}
+          onClick={toggleDropPinMode}
+        >
+          <MapPin size={15} /> {pickMode && pickWaypointId === null ? 'Cancel Pin' : '+ Drop Pin'}
+        </button>
       </div>
       {pickMode && (
         <p className="map-pick-hint" role="status">

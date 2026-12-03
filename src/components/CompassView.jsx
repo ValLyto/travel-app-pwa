@@ -30,16 +30,6 @@ export default function CompassView({ waypoints, initialWaypointId, compact = fa
 
   return (
     <section className={`compass-view ${compact ? 'compact' : ''}`}>
-      {!compact && (
-        <div className="page-intro compass-page-heading">
-          <div>
-            <p className="eyebrow">LIVE BEARING</p>
-            <h2>Compass</h2>
-            <p className="muted-copy">Stay on course to your next stop.</p>
-          </div>
-        </div>
-      )}
-
       <section className="active-destination-card" aria-label="Active destination">
         <div className="active-destination-copy">
           <p className="eyebrow">ACTIVE DESTINATION</p>
@@ -99,7 +89,7 @@ export default function CompassView({ waypoints, initialWaypointId, compact = fa
       </section>
 
       <section className="compass-telemetry" aria-label="Compass telemetry">
-        <div><span>DISTANCE</span><strong>{target?.coords ? compass.distance : '—'}</strong></div>
+        <div><span>DISTANCE (STRAIGHT-LINE)</span><strong>{target?.coords ? compass.distance : '—'}</strong></div>
         <div><span>ACCURACY</span><strong>{geolocation.coords ? formatAccuracy(geolocation.coords.accuracy) : '—'}</strong></div>
         <div><span>TARGET</span><strong>{target?.title || 'Not selected'}</strong></div>
       </section>
