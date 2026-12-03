@@ -1,11 +1,11 @@
 {
-  "name": "Travel App",
-  "short_name": "Travel App",
+  "name": "Wayfarer Log",
+  "short_name": "Wayfarer Log",
   "description": "An offline travel guide and waypoint journal",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#f8fafc",
+  "background_color": "#F7F5EE",
+  "theme_color": "#1C342B",
   "icons": [
     {
       "src": "/wayfarer-icon.svg",

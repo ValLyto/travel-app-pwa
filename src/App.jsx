@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, ListChecks, MapPin, Plus, Search, Trash2 } from 'lucide-react';
+import { MapPin, Plus, Search } from 'lucide-react';
 import HeaderBar from './components/HeaderBar.jsx';
 import WaypointCard from './components/WaypointCard.jsx';
 import WaypointForm from './components/WaypointForm.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import MapView from './components/MapView.jsx';
 import CompassModal from './components/CompassModal.jsx';
+import CompassView from './components/CompassView.jsx';
+import ChecklistView from './components/ChecklistView.jsx';
 import {
   addTripChecklistItem,
   addWaypoint,
@@ -24,6 +26,9 @@ const filterOptions = [
   { id: 'all', label: 'All' },
   { id: 'planned', label: 'Planned' },
   { id: 'visited', label: 'Visited' },
+  { id: 'route', label: 'Trails' },
+  { id: 'sight', label: 'Sights' },
+  { id: 'food', label: 'Food' },
 ];
 
 export default function App() {
@@ -47,10 +52,31 @@ export default function App() {
 
   const searchTerm = search.trim().toLocaleLowerCase();
   const visibleWaypoints = useMemo(() => waypoints.filter((waypoint) => {
-    const matchesStatus = filter === 'all' || waypoint.status === filter;
-    const matchesSearch = !searchTerm || `${waypoint.title} ${waypoint.note}`.toLocaleLowerCase().includes(searchTerm);
-    return matchesStatus && matchesSearch;
+    const matchesFilter = filter === 'all' ||
+      (filter === 'planned' || filter === 'visited'
+        ? waypoint.status === filter
+        : waypoint.category === filter);
+    const matchesSearch = !searchTerm ||
+      `${waypoint.title} ${waypoint.note} ${waypoint.address}`.toLocaleLowerCase().includes(searchTerm);
+    return matchesFilter && matchesSearch;
   }), [waypoints, filter, searchTerm]);
+  const distanceByWaypointId = useMemo(() => {
+    const orderedWaypoints = waypoints
+      .filter((waypoint) => waypoint.coords)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const distances = {};
+    orderedWaypoints.forEach((waypoint, index) => {
+      if (index === 0) {
+        distances[waypoint.id] = null;
+        return;
+      }
+      distances[waypoint.id] = calculateBearingAndDistance(
+        orderedWaypoints[index - 1].coords,
+        waypoint.coords,
+      )?.distanceMeters ?? null;
+    });
+    return distances;
+  }, [waypoints]);
   const routeDistanceKm = useMemo(() => {
     const orderedWaypoints = waypoints
       .filter((waypoint) => waypoint.coords)
@@ -210,10 +236,20 @@ export default function App() {
 
   function navigate(screenId) {
     if (screenId === 'compass') {
-      openCompass(null);
+      setCompassOpen(false);
+      setCompassTargetId(null);
+      setScreen('compass');
       return;
     }
     setScreen(screenId);
+  }
+
+  async function toggleWaypointTask(waypoint, taskId) {
+    await updateWaypoint(waypoint.id, {
+      checklist: waypoint.checklist.map((task) =>
+        task.id === taskId ? { ...task, done: !task.done } : task,
+      ),
+    });
   }
 
   async function addTripTask(event) {
@@ -231,10 +267,16 @@ export default function App() {
   const allSubtasks = waypoints.flatMap((waypoint) =>
     waypoint.checklist.map((task) => ({ ...task, waypointTitle: waypoint.title, waypointId: waypoint.id })),
   );
+  const activeScreen = formOpen ? 'add' : compassOpen ? 'compass' : screen;
 
   return (
     <div className="app-shell">
-      <HeaderBar waypointCount={waypoints.length} />
+      <HeaderBar activeScreen={activeScreen} />
+      <BottomNav
+        activeScreen={activeScreen}
+        onNavigate={navigate}
+        onAdd={openNewWaypoint}
+      />
       <main className="main-content">
         {screen === 'route' && (
           <section className="route-screen">
@@ -264,9 +306,24 @@ export default function App() {
                 <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search waypoints..." />
               </label>
               <div className="filter-tabs">
-                {filterOptions.map((option) => (
-                  <button key={option.id} className={filter === option.id ? 'selected' : ''} type="button" onClick={() => setFilter(option.id)}>{option.label}</button>
-                ))}
+                {filterOptions.map((option) => {
+                  const count = option.id === 'all'
+                    ? waypoints.length
+                    : option.id === 'planned' || option.id === 'visited'
+                      ? waypoints.filter((waypoint) => waypoint.status === option.id).length
+                      : waypoints.filter((waypoint) => waypoint.category === option.id).length;
+                  return (
+                    <button
+                      key={option.id}
+                      className={filter === option.id ? 'selected' : ''}
+                      type="button"
+                      aria-pressed={filter === option.id}
+                      onClick={() => setFilter(option.id)}
+                    >
+                      {option.label}<span className="filter-count">{count}</span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
             {visibleWaypoints.length ? (
@@ -275,9 +332,11 @@ export default function App() {
                   <WaypointCard
                     key={waypoint.id}
                     waypoint={waypoint}
+                    distanceMeters={distanceByWaypointId[waypoint.id]}
                     onEdit={(item) => { setEditing(item); setFormOpen(true); }}
                     onDelete={removeWaypoint}
                     onStatusChange={changeStatus}
+                    onTaskToggle={toggleWaypointTask}
                     onCompass={openCompass}
                   />
                 ))}
@@ -301,8 +360,11 @@ export default function App() {
             onUpdateWaypointLocation={updateWaypointLocation}
           />
         )}
+        {screen === 'compass' && (
+          <CompassView waypoints={waypoints} initialWaypointId={compassTargetId} />
+        )}
         {screen === 'checklist' && (
-          <ChecklistScreen
+          <ChecklistView
             items={tripItems}
             waypoints={waypoints}
             subtasks={allSubtasks}
@@ -313,11 +375,6 @@ export default function App() {
           />
         )}
       </main>
-      <BottomNav
-        activeScreen={compassOpen ? 'compass' : screen}
-        onNavigate={navigate}
-        onAdd={openNewWaypoint}
-      />
       {formOpen && (
         <WaypointForm
           waypoint={editing}
@@ -398,56 +455,3 @@ function TripSummaryCard({
   );
 }
 
-function ChecklistScreen({ items, waypoints, subtasks, value, onChange, onAdd, error }) {
-  async function toggleTripItem(item) {
-    await db.tripChecklist.update(item.id, { done: !item.done });
-  }
-
-  async function removeTripItem(item) {
-    await db.tripChecklist.delete(item.id);
-  }
-
-  async function toggleSubtask(task) {
-    const waypoint = waypoints.find((item) => item.id === task.waypointId);
-    if (!waypoint) return;
-    await updateWaypoint(waypoint.id, {
-      checklist: waypoint.checklist.map((item) => item.id === task.id ? { ...item, done: !item.done } : item),
-    });
-  }
-
-  return (
-    <section>
-      <div className="page-intro"><div><p className="eyebrow">BEFORE YOU GO</p><h2>Checklist</h2><p className="muted-copy">Trip-wide tasks and notes for each waypoint.</p></div></div>
-      <form className="checklist-add" onSubmit={onAdd}>
-        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="e.g. Check train tickets" aria-label="New trip task" />
-        <button className="button primary" type="submit"><Plus size={17} /> Add task</button>
-      </form>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="checklist-section">
-        <h3 className="section-title"><ListChecks size={18} /> Trip tasks <span>{items.filter((item) => item.done).length}/{items.length}</span></h3>
-        <div className="task-card">
-          {items.map((item) => (
-            <div className="checklist-row" key={item.id}>
-              <button className={`task-check ${item.done ? 'checked' : ''}`} type="button" aria-label={item.done ? 'Mark as not done' : 'Mark as done'} onClick={() => toggleTripItem(item)}>{item.done && <Check size={13} />}</button>
-              <span className={item.done ? 'task-done' : ''}>{item.text}</span>
-              <button className="icon-button small danger" type="button" aria-label="Delete task" onClick={() => removeTripItem(item)}><Trash2 size={14} /></button>
-            </div>
-          ))}
-          {!items.length && <p className="empty-inline">Add trip-wide tasks to keep everything in one place.</p>}
-        </div>
-      </div>
-      <div className="checklist-section">
-        <h3 className="section-title"><MapPin size={18} /> Waypoint tasks <span>{subtasks.filter((item) => item.done).length}/{subtasks.length}</span></h3>
-        <div className="task-card">
-          {subtasks.map((task) => (
-            <div className="checklist-row" key={`${task.waypointId}-${task.id}`}>
-              <button className={`task-check ${task.done ? 'checked' : ''}`} type="button" aria-label={task.done ? 'Mark as not done' : 'Mark as done'} onClick={() => toggleSubtask(task)}>{task.done && <Check size={13} />}</button>
-              <span className={task.done ? 'task-done' : ''}>{task.text}<small className="task-parent">{task.waypointTitle}</small></span>
-            </div>
-          ))}
-          {!subtasks.length && <p className="empty-inline">Waypoint tasks from your route will appear here.</p>}
-        </div>
-      </div>
-    </section>
-  );
-}

@@ -1,12 +1,41 @@
 import { useRef, useState } from 'react';
-import { Download, MapPin, Upload, Wifi, WifiOff } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import useOnlineStatus from '../hooks/useOnlineStatus.js';
 import { exportAllData, importAllData } from '../db/travelDb.js';
 
-export default function HeaderBar({ waypointCount }) {
+const screenContent = {
+  route: {
+    eyebrow: '01 / ROUTE JOURNAL',
+    title: 'Wayfarer Log',
+    subtitle: 'A field journal for every journey.',
+  },
+  map: {
+    eyebrow: '02 / FIELD MAP',
+    title: 'Map',
+    subtitle: 'Your places and route at a glance.',
+  },
+  add: {
+    eyebrow: '03 / NEW WAYPOINT',
+    title: 'Add waypoint',
+    subtitle: 'Save the places worth remembering.',
+  },
+  compass: {
+    eyebrow: '04 / BEARING',
+    title: 'Compass',
+    subtitle: 'Find your direction to the next stop.',
+  },
+  checklist: {
+    eyebrow: '05 / TRIP GEAR',
+    title: 'Trip Gear',
+    subtitle: 'Everything to prepare before you go.',
+  },
+};
+
+export default function HeaderBar({ activeScreen }) {
   const online = useOnlineStatus();
   const fileRef = useRef(null);
   const [message, setMessage] = useState('');
+  const content = screenContent[activeScreen] || screenContent.route;
 
   async function handleExport() {
     try {
@@ -42,17 +71,15 @@ export default function HeaderBar({ waypointCount }) {
 
   return (
     <header className="header-bar">
-      <div className="brand">
-        <div className="brand-mark"><MapPin size={20} strokeWidth={2.2} /></div>
-        <div>
-          <h1>Travel <span>App</span></h1>
-          <p>{waypointCount} {waypointCount === 1 ? 'waypoint' : 'waypoints'}</p>
-        </div>
+      <div className="header-copy">
+        <p className="header-eyebrow">{content.eyebrow}</p>
+        <h1 className="header-title">{content.title}</h1>
+        <p className="header-subtitle">{content.subtitle}</p>
       </div>
       <div className="header-actions">
-        <span className={`connection-badge ${online ? 'is-online' : 'is-offline'}`}>
-          {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {online ? 'Online' : 'Offline'}
+        <span className={`status-pill ${online ? 'is-online' : 'is-offline'}`} aria-label={`Connection status: ${online ? 'Online' : 'Offline Ready'}`}>
+          <span className="status-dot" />
+          {online ? 'Online' : 'Offline Ready'}
         </span>
         <button className="icon-button" type="button" aria-label="Export JSON" title="Export backup" onClick={handleExport}>
           <Download size={18} />

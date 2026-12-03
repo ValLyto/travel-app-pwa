@@ -75,7 +75,7 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
       marker.on('click', () => setSelectedId(waypoint.id));
     });
     if (points.length > 1) {
-      L.polyline(points, { color: '#2563eb', weight: 3, opacity: 0.75, dashArray: '7 7' }).addTo(routeLayer);
+      L.polyline(points, { color: '#1C342B', weight: 3, opacity: 0.75, dashArray: '7 7' }).addTo(routeLayer);
       const bounds = L.latLngBounds(points);
       map.fitBounds(bounds.pad(0.18), { maxZoom: MAX_ROUTE_ZOOM });
     } else if (points.length === 1) {
@@ -93,7 +93,7 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
       radius: 8,
       color: '#ffffff',
       weight: 3,
-      fillColor: '#2563eb',
+      fillColor: '#D96843',
       fillOpacity: 1,
     }).addTo(map).bindTooltip('Your location');
     return () => marker.remove();

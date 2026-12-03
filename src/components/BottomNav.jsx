@@ -5,7 +5,7 @@ const items = [
   { id: 'map', label: 'Map', Icon: Map },
   { id: 'add', label: 'Add', Icon: Plus, primary: true },
   { id: 'compass', label: 'Compass', Icon: Compass },
-  { id: 'checklist', label: 'Checklist', Icon: CheckSquare },
+  { id: 'checklist', label: 'Trip Gear', Icon: CheckSquare },
 ];
 
 export default function BottomNav({ activeScreen, onNavigate, onAdd }) {

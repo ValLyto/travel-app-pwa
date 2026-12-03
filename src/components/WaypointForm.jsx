@@ -17,6 +17,13 @@ const blankWaypoint = {
   checklist: [],
 };
 
+const categoryOptions = [
+  { value: 'route', label: 'Trail' },
+  { value: 'sight', label: 'Sight' },
+  { value: 'food', label: 'Food' },
+  { value: 'stay', label: 'Other' },
+];
+
 function makeId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -161,14 +168,22 @@ export default function WaypointForm({ waypoint, initialCoords, onClose, onSave 
           <label className="field-label">Name
             <input autoFocus required maxLength={100} value={form.title} onChange={(event) => patch({ title: event.target.value })} placeholder="e.g. Old town square" />
           </label>
-          <label className="field-label">Category
-            <select value={form.category} onChange={(event) => patch({ category: event.target.value })}>
-              <option value="sight">Sight</option>
-              <option value="food">Food</option>
-              <option value="stay">Stay</option>
-              <option value="route">Route</option>
-            </select>
-          </label>
+          <div className="field-label">
+            Category
+            <div className="choice-pills" role="group" aria-label="Waypoint category">
+              {categoryOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={form.category === option.value ? 'selected' : ''}
+                  aria-pressed={form.category === option.value}
+                  onClick={() => patch({ category: option.value })}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field-label">
             Field notes
             <div className="field-notes-editor">
@@ -191,25 +206,27 @@ export default function WaypointForm({ waypoint, initialCoords, onClose, onSave 
 
           <div className="field-label">
             Location
-            <button className="location-button" type="button" aria-busy={geolocation.loading} disabled={geolocation.loading} onClick={getLocation}>
-              <Crosshair size={16} /> {geolocation.loading ? 'Searching for location…' : 'Use my current location'}
-            </button>
-            {form.coords && (
-              <span className="form-coordinates">{formatCoordinates(form.coords)} · {formatAccuracy(form.coords.accuracy)}</span>
-            )}
-            {form.address && <span className="form-address">Nearby place: {form.address}</span>}
-            {addressStatus === 'searching' && <span className="voice-hint" role="status">Searching for a nearby address…</span>}
-            {addressStatus === 'unavailable' && <span className="voice-hint" role="status">Address unavailable; coordinates will still be saved.</span>}
-            <span className="voice-hint">Address labels use OpenStreetMap when online.</span>
-            {geolocation.error && <span className="field-error" role="alert">{geolocation.error}</span>}
-            <details className="manual-location">
-              <summary>Enter coordinates manually</summary>
-              <div className="manual-coordinate-form compact">
-                <label>Latitude<input inputMode="decimal" value={manualLat} onChange={(event) => setManualLat(event.target.value)} placeholder="e.g. 48.8584" /></label>
-                <label>Longitude<input inputMode="decimal" value={manualLng} onChange={(event) => setManualLng(event.target.value)} placeholder="e.g. 2.2945" /></label>
-                <button className="button secondary" type="button" onClick={applyManualLocation}>Use these coordinates</button>
-              </div>
-            </details>
+            <div className="location-card">
+              <button className="location-button" type="button" aria-busy={geolocation.loading} disabled={geolocation.loading} onClick={getLocation}>
+                <Crosshair size={16} /> {geolocation.loading ? 'Searching for location…' : form.coords ? 'Refresh GPS' : 'Use my current location'}
+              </button>
+              {form.coords && (
+                <span className="form-coordinates">{formatCoordinates(form.coords)} · {formatAccuracy(form.coords.accuracy)}</span>
+              )}
+              {form.address && <span className="form-address">Nearby place: {form.address}</span>}
+              {addressStatus === 'searching' && <span className="voice-hint" role="status">Searching for a nearby address…</span>}
+              {addressStatus === 'unavailable' && <span className="voice-hint" role="status">Address unavailable; coordinates will still be saved.</span>}
+              <span className="voice-hint">Address labels use OpenStreetMap when online.</span>
+              {geolocation.error && <span className="field-error" role="alert">{geolocation.error}</span>}
+              <details className="manual-location">
+                <summary>Enter coordinates manually</summary>
+                <div className="manual-coordinate-form compact">
+                  <label>Latitude<input inputMode="decimal" value={manualLat} onChange={(event) => setManualLat(event.target.value)} placeholder="e.g. 48.8584" /></label>
+                  <label>Longitude<input inputMode="decimal" value={manualLng} onChange={(event) => setManualLng(event.target.value)} placeholder="e.g. 2.2945" /></label>
+                  <button className="button secondary" type="button" onClick={applyManualLocation}>Use these coordinates</button>
+                </div>
+              </details>
+            </div>
           </div>
 
           <div className="field-label">
@@ -218,6 +235,23 @@ export default function WaypointForm({ waypoint, initialCoords, onClose, onSave 
               initialPhoto={savedPhoto?.imageDataUrl}
               onChange={(dataUrl) => setPhotoChange({ changed: true, dataUrl })}
             />
+          </div>
+
+          <div className="field-label">
+            Status
+            <div className="choice-pills" role="group" aria-label="Waypoint status">
+              {['planned', 'visited'].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={form.status === status ? 'selected' : ''}
+                  aria-pressed={form.status === status}
+                  onClick={() => patch({ status })}
+                >
+                  {status === 'planned' ? 'Planned' : 'Visited'}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="field-label">
@@ -243,9 +277,9 @@ export default function WaypointForm({ waypoint, initialCoords, onClose, onSave 
             )}
           </div>
           {saveError && <p className="field-error" role="alert">{saveError}</p>}
-          <div className="modal-actions">
+          <div className="modal-actions waypoint-form-actions">
             <button className="button secondary" type="button" onClick={onClose}>Cancel</button>
-            <button className="button primary" type="submit">{waypoint ? 'Save changes' : 'Add waypoint'}</button>
+            <button className="button primary" type="submit">Save waypoint</button>
           </div>
         </form>
       </section>
