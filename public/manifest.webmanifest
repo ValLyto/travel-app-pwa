@@ -1,0 +1,17 @@
+{
+  "name": "Travel App",
+  "short_name": "Travel App",
+  "description": "An offline travel guide and waypoint journal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "/wayfarer-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
