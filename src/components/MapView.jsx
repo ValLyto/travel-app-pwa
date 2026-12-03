@@ -9,9 +9,9 @@ const GLASGOW_CENTER = [55.8642, -4.2518];
 const DEFAULT_ZOOM = 11;
 const MAX_ROUTE_ZOOM = 14;
 
-function markerIcon(number) {
+function markerIcon(number, selected = false) {
   return L.divIcon({
-    className: 'waypoint-marker-icon',
+    className: `waypoint-marker-icon ${selected ? 'selected' : ''}`,
     html: `<span><i>${number}</i></span>`,
     iconSize: [34, 42],
     iconAnchor: [17, 40],
@@ -24,6 +24,7 @@ function toPoint(coords) {
 
 export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUpdateWaypointLocation }) {
   const containerRef = useRef(null);
+  const markerRefs = useRef(new Map());
   const [map, setMap] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [manualLat, setManualLat] = useState('');
@@ -72,7 +73,11 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
       const point = toPoint(waypoint.coords);
       points.push(point);
       const marker = L.marker(point, { icon: markerIcon(index + 1) }).addTo(routeLayer);
-      marker.on('click', () => setSelectedId(waypoint.id));
+      markerRefs.current.set(waypoint.id, marker);
+      marker.on('click', () => {
+        setSelectedId(waypoint.id);
+        map.panTo(point, { animate: true, duration: 0.55 });
+      });
     });
     if (points.length > 1) {
       L.polyline(points, { color: '#1C342B', weight: 3, opacity: 0.75, dashArray: '7 7' }).addTo(routeLayer);
@@ -83,8 +88,18 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
     } else {
       map.setView(GLASGOW_CENTER, DEFAULT_ZOOM);
     }
-    return () => routeLayer.remove();
+    return () => {
+      markerRefs.current.clear();
+      routeLayer.remove();
+    };
   }, [map, routeWaypoints]);
+
+  useEffect(() => {
+    routeWaypoints.forEach((waypoint, index) => {
+      const marker = markerRefs.current.get(waypoint.id);
+      if (marker) marker.setIcon(markerIcon(index + 1, waypoint.id === selectedId));
+    });
+  }, [routeWaypoints, selectedId]);
 
   useEffect(() => {
     if (!map || !geolocation.coords) return undefined;
@@ -143,6 +158,35 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
     setPickMode(true);
   }
 
+  function cancelPickingLocation() {
+    setPickMode(false);
+    setPickWaypointId(null);
+    setPickError('');
+  }
+
+  function toggleDropPinMode() {
+    if (pickMode && pickWaypointId === null) {
+      cancelPickingLocation();
+      return;
+    }
+    startPickingLocation();
+  }
+
+  function fitRoute() {
+    if (!map) return;
+    if (routeWaypoints.length > 1) {
+      map.fitBounds(L.latLngBounds(routeWaypoints.map((waypoint) => toPoint(waypoint.coords))).pad(0.18), {
+        maxZoom: MAX_ROUTE_ZOOM,
+        animate: true,
+        duration: 0.55,
+      });
+    } else if (routeWaypoints.length === 1) {
+      map.setView(toPoint(routeWaypoints[0].coords), MAX_ROUTE_ZOOM, { animate: true });
+    } else {
+      map.setView(GLASGOW_CENTER, DEFAULT_ZOOM, { animate: true });
+    }
+  }
+
   function setManualLocation(event) {
     event.preventDefault();
     const position = geolocation.setManualCoordinates(manualLat, manualLng);
@@ -161,15 +205,23 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
       </div>
       <div className="map-route-summary">
         <p><span>Route distance</span><strong>{routeDistanceKm.toFixed(1)} km</strong></p>
-        <button
-          className="button secondary"
-          type="button"
-          onClick={() => pickMode ? setPickMode(false) : startPickingLocation()}
-        >
-          <MapPin size={16} /> {pickMode ? 'Cancel map selection' : 'Pick waypoint on map'}
-        </button>
+        <div className="map-actions">
+          <button className="button secondary" type="button" disabled={!map} onClick={fitRoute}>Fit Route</button>
+          <button
+            className={`button drop-pin-button ${pickMode && pickWaypointId === null ? 'active' : ''}`}
+            type="button"
+            aria-pressed={pickMode && pickWaypointId === null}
+            onClick={toggleDropPinMode}
+          >
+            <MapPin size={16} /> {pickMode && pickWaypointId === null ? 'Cancel Drop Pin' : '+ Drop Pin on Map'}
+          </button>
+        </div>
       </div>
-      {pickMode && <p className="map-pick-hint" role="status">Click the map to set waypoint coordinates.</p>}
+      {pickMode && (
+        <p className="map-pick-hint" role="status">
+          {pickWaypointId === null ? 'Click the map to add a waypoint at that location.' : 'Click the map to move this waypoint.'}
+        </p>
+      )}
       {pickError && <p className="field-error" role="alert">{pickError}</p>}
       <div className="map-canvas-wrap">
         <div className="leaflet-map" ref={containerRef} aria-label="Interactive waypoint map" />
@@ -181,11 +233,14 @@ export default function MapView({ waypoints, onOpenCompass, onPickLocation, onUp
               <small>{[selectedWaypoint.address, formatCoordinates(selectedWaypoint.coords)].filter(Boolean).join(' · ')}</small>
             </div>
             <button
-              className="button secondary"
+              className={`button secondary ${pickMode && pickWaypointId === selectedWaypoint.id ? 'active' : ''}`}
               type="button"
-              onClick={() => startPickingLocation(selectedWaypoint.id)}
+              aria-pressed={pickMode && pickWaypointId === selectedWaypoint.id}
+              onClick={() => pickMode && pickWaypointId === selectedWaypoint.id
+                ? cancelPickingLocation()
+                : startPickingLocation(selectedWaypoint.id)}
             >
-              Move on map
+              {pickMode && pickWaypointId === selectedWaypoint.id ? 'Cancel move' : 'Move on map'}
             </button>
             <button className="button primary" type="button" onClick={() => onOpenCompass(selectedWaypoint)}>Compass</button>
           </article>

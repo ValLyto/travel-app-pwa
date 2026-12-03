@@ -12,6 +12,7 @@ import ChecklistView from './components/ChecklistView.jsx';
 import {
   addTripChecklistItem,
   addWaypoint,
+  backfillDemoWaypointPhotos,
   db,
   deleteWaypoint,
   deleteWaypointPhoto,
@@ -97,6 +98,12 @@ export default function App() {
     if (tripTitleSetting?.value) setTripTitle(tripTitleSetting.value);
   }, [tripTitleSetting?.value]);
 
+  useEffect(() => {
+    backfillDemoWaypointPhotos().catch((error) => {
+      console.error('Demo waypoint photos could not be updated:', error);
+    });
+  }, []);
+
   function openNewWaypoint() {
     setEditing(null);
     setInitialWaypointCoords(null);
@@ -132,7 +139,10 @@ export default function App() {
 
     if (photoChange.changed) {
       if (photoChange.dataUrl) await saveWaypointPhoto(waypointId, photoChange.dataUrl);
-      else await deleteWaypointPhoto(waypointId);
+      else {
+        await deleteWaypointPhoto(waypointId);
+        await updateWaypoint(waypointId, { photo: '' });
+      }
     }
 
     setFormOpen(false);
@@ -158,6 +168,7 @@ export default function App() {
     const demoWaypoints = [
       {
         title: 'Edinburgh Castle',
+        photo: '/demo/edinburgh-castle.svg',
         note: 'Start with the castle esplanade and panoramic views over the Old Town.',
         category: 'sight',
         status: 'visited',
@@ -169,6 +180,7 @@ export default function App() {
       },
       {
         title: 'Loch Lomond, Balmaha',
+        photo: '/demo/loch-lomond.svg',
         note: 'A scenic lochside stop with a short walk up to the view from Conic Hill.',
         category: 'route',
         status: 'planned',
@@ -180,6 +192,7 @@ export default function App() {
       },
       {
         title: 'Glencoe Visitor Centre',
+        photo: '/demo/glencoe.svg',
         note: 'Learn about the glen before taking the short woodland trail nearby.',
         category: 'sight',
         status: 'planned',
@@ -234,11 +247,15 @@ export default function App() {
     setCompassOpen(true);
   }
 
+  function openCompassScreen(waypoint) {
+    setCompassOpen(false);
+    setCompassTargetId(waypoint?.id ?? null);
+    setScreen('compass');
+  }
+
   function navigate(screenId) {
     if (screenId === 'compass') {
-      setCompassOpen(false);
-      setCompassTargetId(null);
-      setScreen('compass');
+      openCompassScreen(null);
       return;
     }
     setScreen(screenId);
@@ -355,7 +372,7 @@ export default function App() {
         {screen === 'map' && (
           <MapView
             waypoints={waypoints}
-            onOpenCompass={openCompass}
+            onOpenCompass={openCompassScreen}
             onPickLocation={startWaypointAtMapLocation}
             onUpdateWaypointLocation={updateWaypointLocation}
           />

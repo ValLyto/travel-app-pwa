@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, Check, ChevronDown, Compass, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { Camera, Check, ChevronDown, Compass, Pencil, Trash2 } from 'lucide-react';
 import { getWaypointPhoto } from '../db/travelDb.js';
 
 const categoryLabels = { sight: 'Sight', food: 'Food', stay: 'Other', route: 'Trail' };
@@ -23,12 +23,17 @@ export default function WaypointCard({
 }) {
   const photo = useLiveQuery(() => getWaypointPhoto(waypoint.id), [waypoint.id]);
   const [tasksExpanded, setTasksExpanded] = useState(false);
+  const [failedPhotoSrc, setFailedPhotoSrc] = useState('');
   const completed = waypoint.checklist.filter((item) => item.done).length;
+  const photoSrc = photo?.imageDataUrl || waypoint.photo || '';
+  const showPhoto = typeof photoSrc === 'string' && photoSrc.trim() && failedPhotoSrc !== photoSrc;
 
   return (
     <article className="waypoint-card">
       <div className="waypoint-photo">
-        {photo?.imageDataUrl ? <img src={photo.imageDataUrl} alt={`${waypoint.title}`} /> : <MapPin size={24} />}
+        {showPhoto
+          ? <img src={photoSrc} alt={waypoint.title} onError={() => setFailedPhotoSrc(photoSrc)} />
+          : <Camera size={24} />}
         <button className="photo-button" type="button" aria-label="Manage waypoint photo" title="Manage photo" onClick={() => onEdit(waypoint)}>
           <Camera size={15} />
         </button>

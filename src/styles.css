@@ -147,6 +147,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .leaflet-top, .leaflet-bottom { z-index: 100; }
 .waypoint-marker-icon { border: 0; background: transparent; }
 .waypoint-marker-icon span { display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid white; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: var(--brand-forest); color: white; box-shadow: 0 2px 8px #1C342B40; }
+.waypoint-marker-icon.selected span { transform: rotate(-45deg) scale(1.14); background: var(--accent-terracotta); box-shadow: 0 0 0 4px #D9684355, 0 3px 10px #1C342B50; }
 .waypoint-marker-icon i { transform: rotate(45deg); font: 600 12px var(--font-mono); }
 .map-preview-card { position: absolute; z-index: 700; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 620px; padding: 11px; border: 1px solid var(--line); border-radius: var(--radius-control); background: #FFFFFFF2; box-shadow: 0 5px 20px #1C342B20; }
 .map-preview-icon { display: grid; place-items: center; width: 37px; height: 37px; flex: 0 0 auto; border-radius: var(--radius-control); background: var(--surface-sand); color: var(--brand-forest); }
@@ -158,6 +159,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .map-route-summary p { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--muted); font-size: 12px; }
 .map-route-summary strong { color: var(--ink); font: 600 15px var(--font-mono); }
 .map-route-summary .button { padding: 8px 11px; font-size: 12px; }
+.map-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.drop-pin-button { border-color: var(--line); color: var(--brand-forest); background: var(--surface-card); }
+.drop-pin-button:hover { background: var(--surface-sand); }
+.drop-pin-button.active, .map-preview-card .button.active { border-color: var(--brand-forest); color: white; background: var(--brand-forest); }
 .map-pick-hint { margin: 0 0 10px; color: var(--accent); font-size: 12px; }
 .center-map-button { flex: 0 0 auto; white-space: nowrap; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 13px 3px; color: var(--muted); font-size: 11px; }
@@ -345,6 +350,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .center-map-button { width: 100%; padding: 9px 12px; font-size: 13px; gap: 8px; }
   .map-route-summary { align-items: stretch; flex-direction: column; }
   .map-route-summary .button { width: 100%; }
+  .map-actions { width: 100%; display: grid; grid-template-columns: 1fr; }
   .manual-coordinate-form { grid-template-columns: 1fr 1fr; }
   .manual-coordinate-form .button { grid-column: 1 / -1; }
   .compass-dashboard { flex-direction: column; gap: 17px; }

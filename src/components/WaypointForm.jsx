@@ -232,7 +232,7 @@ export default function WaypointForm({ waypoint, initialCoords, onClose, onSave 
           <div className="field-label">
             Photo
             <CameraCapture
-              initialPhoto={savedPhoto?.imageDataUrl}
+              initialPhoto={savedPhoto?.imageDataUrl || waypoint?.photo}
               onChange={(dataUrl) => setPhotoChange({ changed: true, dataUrl })}
             />
           </div>

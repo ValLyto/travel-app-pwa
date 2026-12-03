@@ -17,6 +17,11 @@ db.version(2).stores({
 
 const categories = new Set(['sight', 'food', 'stay', 'route']);
 const statuses = new Set(['planned', 'visited']);
+const demoWaypointPhotos = [
+  { title: 'Glencoe Visitor Centre', lat: 56.682, lng: -5.1027, photo: '/demo/glencoe.svg' },
+  { title: 'Loch Lomond, Balmaha', lat: 56.0798, lng: -4.554, photo: '/demo/loch-lomond.svg' },
+  { title: 'Edinburgh Castle', lat: 55.9486, lng: -3.1999, photo: '/demo/edinburgh-castle.svg' },
+];
 
 function validateWaypoint(waypoint) {
   if (!waypoint || typeof waypoint !== 'object') throw new TypeError('Waypoint must be an object.');
@@ -36,6 +41,26 @@ function validateWaypoint(waypoint) {
   ) {
     throw new TypeError('Waypoint coordinates are invalid.');
   }
+}
+
+export async function backfillDemoWaypointPhotos() {
+  const waypoints = await db.waypoints.toArray();
+  const updates = waypoints.flatMap((waypoint) => {
+    if (typeof waypoint.photo === 'string' && waypoint.photo.trim()) return [];
+    const demo = demoWaypointPhotos.find((item) =>
+      item.title === waypoint.title &&
+      item.lat === waypoint.coords?.lat &&
+      item.lng === waypoint.coords?.lng,
+    );
+    return demo ? [{ id: waypoint.id, photo: demo.photo }] : [];
+  });
+
+  if (!updates.length) return;
+  await db.transaction('rw', db.waypoints, async () => {
+    for (const update of updates) {
+      await db.waypoints.update(update.id, { photo: update.photo });
+    }
+  });
 }
 
 export async function addWaypoint(waypoint) {
