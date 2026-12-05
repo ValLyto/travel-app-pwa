@@ -65,7 +65,7 @@ npm run build
 - iOS Safari may show an explicit permission prompt before compass orientation can be used.
 - Trip data is stored locally in the browser and is not automatically synced to the cloud.
 
-## CI/CD, Screenshots & AI Note
+## CI/CD, Screenshots
 
 GitHub Actions runs `.github/workflows/ci.yml` for pushes and pull requests to `main`, where it builds the app and checks the output files. Vercel hosts the app, with `vercel.json` handling single-page routes and update-friendly headers.
 
@@ -79,6 +79,6 @@ Add screenshots under `docs/screenshots/`:
 
 ![Compass and Trip Gear screenshot](docs/screenshots/compass-trip-gear.png)
 
-### Accessibility & AI Note
+### Accessibility
 
-The interface uses accessible labels and status messages, and provides keyboard focus styles and manual fallbacks for some device features. I used AI tools to help draft and debug, then reviewed the code and manually checked the app’s behavior on real devices.
+The interface uses accessible labels and status messages, and provides keyboard focus styles and manual fallbacks for some device features.
